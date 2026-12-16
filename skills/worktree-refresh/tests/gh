@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Fake gh for tests/setup.sh: "api user" and "pr list --head B --state S --json ... --jq EXPR"
+T=${WTR_T:-/tmp/wtr-test}; FX=$T/fx
+case "$1 $2" in
+  "api user") echo me-login; exit 0 ;;
+  "pr list") shift 2 ;;
+  *) echo "fake gh: unsupported: $*" >&2; exit 1 ;;
+esac
+head=; state=all; jqx=.
+while [ $# -gt 0 ]; do case $1 in --head) head=$2; shift 2;; --state) state=$2; shift 2;; --jq) jqx=$2; shift 2;; *) shift;; esac; done
+echo "pr list --head $head --state $state" >> $T/gh.log; [ "$head" = "${GH_FAIL_HEAD:-}" ] && exit 1
+file="$FX/$(echo "$head" | tr / _).json"
+data='[]'; [ -f "$file" ] && data=$(cat "$file")
+if [ "$state" != all ]; then data=$(echo "$data" | jq --arg s "$(echo "$state" | tr a-z A-Z)" 'map(select(.state == $s))'); fi
+echo "$data" | jq -r "$jqx"
